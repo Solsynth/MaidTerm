@@ -592,12 +592,11 @@ class _BackgroundImageSettings extends ConsumerWidget {
   Future<void> _chooseImage(BuildContext context, WidgetRef ref) async {
     // MaidTerm is intentionally not sandboxed. file_picker's entitlement
     // guard must be bypassed for this desktop configuration.
-    final selection = await FilePicker.pickFiles(
+    final selection = await FilePicker.pickFile(
       dialogTitle: 'settingsBackgroundChooseDialog'.tr(),
       type: FileType.image,
     );
-    if (selection == null || selection.files.isEmpty) return;
-    final path = selection.files.first.path;
+    final path = selection?.path;
     if (path == null) return;
 
     try {
