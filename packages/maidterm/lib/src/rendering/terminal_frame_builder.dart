@@ -364,7 +364,7 @@ final class _CursorCellSnapshot {
 final class _CursorFrameBuilder {
   final TerminalPaintState _state;
   final CellContentResolver _content;
-  var _cursor = const Cursor();
+  var _cursor = const RenderStateCursor();
   _CursorCellSnapshot? _lastCell;
 
   _CursorFrameBuilder(this._state, this._content);
@@ -399,26 +399,29 @@ final class _CursorFrameBuilder {
     final scrollbackLen = scrollbar.total - scrollbar.visible;
     final inViewport =
         cursor.visible &&
+        cursor.viewportHasValue &&
         (scrollbackLen <= 0 || scrollbar.offset >= scrollbackLen) &&
-        cursor.position.row >= 0 &&
-        cursor.position.row < _state.rows &&
-        cursor.position.col >= 0 &&
-        cursor.position.col < _state.cols;
+        cursor.viewportY >= 0 &&
+        cursor.viewportY < _state.rows &&
+        cursor.viewportX >= 0 &&
+        cursor.viewportX < _state.cols;
 
     if (!inViewport) {
       _hide(cursor);
       return;
     }
 
-    final adjustedCursor = cursor.wideTail && cursor.position.col > 0
-        ? cursor.copyWith(
-            position: cursor.position.copyWith(col: cursor.position.col - 1),
-          )
+    final adjustedCursor = cursor.wideTail && cursor.viewportX > 0
+        ? cursor.copyWith(viewportX: cursor.viewportX - 1)
         : cursor;
-    final effectiveCursor = adjustedCursor.shape == CursorShape.block
-        ? adjustedCursor.copyWith(shape: _state.theme.cursor.shape)
+    final effectiveCursor = adjustedCursor.visualStyle == CursorShape.block
+        ? adjustedCursor.copyWith(visualStyle: _state.theme.cursor.shape)
         : adjustedCursor;
-    final ref = GridRef.at(terminal, effectiveCursor.position);
+    final ref = GridRef.at(
+      terminal,
+      Position(row: effectiveCursor.viewportY, col: effectiveCursor.viewportX),
+      pointTag: .viewport,
+    );
     final cell = _CursorCellSnapshot(ref.content, ref.style, wide: ref.isWide);
 
     _cursor = effectiveCursor;
@@ -429,7 +432,7 @@ final class _CursorFrameBuilder {
     refreshGlyph();
   }
 
-  void _hide(Cursor cursor) {
+  void _hide(RenderStateCursor cursor) {
     _cursor = cursor;
     _lastCell = null;
     _state.cursor = cursor.copyWith(visible: false);
@@ -464,7 +467,7 @@ final class _CursorFrameBuilder {
     final cell = _lastCell;
     if (cell == null ||
         !_state.cursorFocused ||
-        _cursor.shape != CursorShape.block) {
+        _cursor.visualStyle != CursorShape.block) {
       return null;
     }
     final style = cell.style;
@@ -820,15 +823,16 @@ final class _PreeditRange {
 
   static _PreeditRange? resolve({
     required String text,
-    required Cursor cursor,
+    required RenderStateCursor cursor,
     required int rows,
     required int cols,
   }) {
     if (!cursor.visible ||
-        cursor.position.row < 0 ||
-        cursor.position.row >= rows ||
-        cursor.position.col < 0 ||
-        cursor.position.col >= cols ||
+        !cursor.viewportHasValue ||
+        cursor.viewportY < 0 ||
+        cursor.viewportY >= rows ||
+        cursor.viewportX < 0 ||
+        cursor.viewportX >= cols ||
         rows <= 0 ||
         cols <= 0) {
       return null;
@@ -837,14 +841,14 @@ final class _PreeditRange {
     final preedit = _PreeditText.parse(text);
     if (preedit.isEmpty) return null;
 
-    final startCol = preedit.startCol(cursor.position.col, cols);
+    final startCol = preedit.startCol(cursor.viewportX, cols);
     final visible = preedit.visibleSuffix(cols - startCol);
     final visibleWidth = visible.width;
     final endCol = startCol + visibleWidth;
     if (startCol >= endCol) return null;
 
     return _PreeditRange(
-      row: cursor.position.row,
+      row: cursor.viewportY,
       startCol: startCol,
       endCol: endCol,
       codepointOffset: visible.codepointOffset,
@@ -1198,7 +1202,7 @@ final class _TerminalRowBuilder {
 
   ({int? previous, int? current}) updatePreedit(
     String text, {
-    required Cursor cursor,
+    required RenderStateCursor cursor,
   }) {
     final previous = _preeditRange;
     final previousText = _preeditText;
@@ -1511,11 +1515,16 @@ final class LinkRowSegment {
   /// [cols] columns.
   ///
   /// [rowIndex] must fall within [range]'s rows.
-  static LinkRowSegment resolve(CellRange range, int rowIndex,
-      {required int cols}) {
+  static LinkRowSegment resolve(
+    CellRange range,
+    int rowIndex, {
+    required int cols,
+  }) {
     if (rowIndex < range.start.row || rowIndex > range.end.row) {
-      throw StateError('row $rowIndex outside range ${range.start.row}-'
-          '${range.end.row}');
+      throw StateError(
+        'row $rowIndex outside range ${range.start.row}-'
+        '${range.end.row}',
+      );
     }
     final firstRow = rowIndex == range.start.row;
     final lastRow = rowIndex == range.end.row;

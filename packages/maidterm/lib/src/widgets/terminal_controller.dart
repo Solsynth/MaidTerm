@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' hide Key;
-import 'package:libghostty/libghostty.dart';
+import 'package:libghostty/libghostty.dart'
+    hide TerminalProgress, TerminalProgressState;
 
 import 'package:maidterm/src/foundation.dart';
 import 'package:maidterm/src/widgets/terminal_controller_impl.dart';

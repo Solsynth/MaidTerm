@@ -17,7 +17,7 @@ dependencies:
     git:
       url: https://github.com/elias8/libghostty.git
       path: packages/libghostty
-      ref: 5196982aa96ccbb2e4f6e0c0fe75b5e4e2a11a4a
+      ref: libghostty-v0.0.13
   meta: ^1.18.0
 
   flutter_test:

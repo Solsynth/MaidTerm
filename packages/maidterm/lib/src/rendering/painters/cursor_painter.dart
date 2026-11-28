@@ -34,10 +34,11 @@ class CursorPainter implements TerminalPainter {
     final cursor = _state.cursor;
     if (_state.preeditActive) return;
     if (!cursor.visible ||
-        cursor.position.row < 0 ||
-        cursor.position.row >= _state.rows ||
-        cursor.position.col < 0 ||
-        cursor.position.col >= _state.cols ||
+        !cursor.viewportHasValue ||
+        cursor.viewportY < 0 ||
+        cursor.viewportY >= _state.rows ||
+        cursor.viewportX < 0 ||
+        cursor.viewportX >= _state.cols ||
         !_state.blinkVisible) {
       return;
     }
@@ -49,7 +50,7 @@ class CursorPainter implements TerminalPainter {
       (opacity << 24) | (_state.cursorColorArgb & 0x00FFFFFF),
     );
 
-    final endCol = (cursor.position.col + (_state.cursorWide ? 2 : 1)).clamp(
+    final endCol = (cursor.viewportX + (_state.cursorWide ? 2 : 1)).clamp(
       0,
       _state.cols,
     );
@@ -57,12 +58,15 @@ class CursorPainter implements TerminalPainter {
     final rect = Rect.fromLTWH(
       visualPosition.dx * metrics.cellWidth,
       visualPosition.dy * metrics.cellHeight,
-      (endCol - cursor.position.col) * metrics.cellWidth,
+      (endCol - cursor.viewportX) * metrics.cellWidth,
       metrics.cellHeight,
     );
     final CursorShape shape = switch (cursor.passwordInput && focused) {
       true => .block,
-      false => !focused && cursor.shape == .block ? .blockHollow : cursor.shape,
+      false =>
+        !focused && cursor.visualStyle == .block
+            ? .blockHollow
+            : cursor.visualStyle,
     };
 
     _paint.style = PaintingStyle.fill;

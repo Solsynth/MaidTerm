@@ -18,7 +18,7 @@ import 'package:meta/meta.dart';
 class KittyImageCache {
   final VoidCallback _onImageReady;
   final Map<int, KittyImageCacheEntry> _entries = {};
-  final Map<int, ({int width, int height})> _fingerprints = {};
+  final Map<int, int> _generations = {};
 
   /// [onImageReady] fires when a pending decode completes; typically
   /// wired to a render box's `markNeedsPaint`.
@@ -30,7 +30,7 @@ class KittyImageCache {
       if (entry is KittyImageReady) entry.image.dispose();
     }
     _entries.clear();
-    _fingerprints.clear();
+    _generations.clear();
   }
 
   /// Releases any cached entries whose id is not in [live].
@@ -38,22 +38,22 @@ class KittyImageCache {
     _entries.removeWhere((id, entry) {
       if (live.contains(id)) return false;
       if (entry is KittyImageReady) entry.image.dispose();
-      _fingerprints.remove(id);
+      _generations.remove(id);
       return true;
     });
   }
 
   /// Returns the entry for [image], starting a decode on first lookup
-  /// or when the image's dimensions have changed. Never blocks.
+  /// or when the image's generation stamp has changed. Never blocks.
   KittyImageCacheEntry lookup(KittyImage image) {
-    final fingerprint = (width: image.width, height: image.height);
+    final generation = image.generation;
     final existing = _entries[image.id];
-    if (existing != null && _fingerprints[image.id] == fingerprint) {
+    if (existing != null && _generations[image.id] == generation) {
       return existing;
     }
     if (existing is KittyImageReady) existing.image.dispose();
     _entries[image.id] = KittyImagePending();
-    _fingerprints[image.id] = fingerprint;
+    _generations[image.id] = generation;
     _beginDecode(image);
     return _entries[image.id]!;
   }
@@ -68,12 +68,12 @@ class KittyImageCache {
     final existing = _entries[imageId];
     if (existing is KittyImageReady) existing.image.dispose();
     _entries[imageId] = KittyImageReady(image);
-    _fingerprints[imageId] = (width: image.width, height: image.height);
+    _generations[imageId] = 0;
   }
 
   void _beginDecode(KittyImage image) {
     final imageId = image.id;
-    final fingerprint = _fingerprints[imageId];
+    final generation = _generations[imageId];
     final rgba = _ensureRgba(image);
     if (rgba == null) {
       _entries[imageId] = KittyImageUnsupported();
@@ -85,7 +85,7 @@ class KittyImageCache {
       image.height,
       PixelFormat.rgba8888,
       (decoded) {
-        if (_fingerprints[imageId] != fingerprint ||
+        if (_generations[imageId] != generation ||
             _entries[imageId] is! KittyImagePending) {
           decoded.dispose();
           return;
@@ -98,26 +98,29 @@ class KittyImageCache {
 
   Uint8List? _ensureRgba(KittyImage image) {
     if (image.compression != .none) return null;
-    switch (image.format) {
-      case KittyImageFormat.rgba:
-        return image.pixelData;
-      case KittyImageFormat.rgb:
-        final src = image.pixelData;
-        final pixelCount = image.width * image.height;
-        if (src.length < pixelCount * 3) return null;
-        final out = Uint8List(pixelCount * 4);
-        for (var i = 0; i < pixelCount; i++) {
-          out[i * 4 + 0] = src[i * 3 + 0];
-          out[i * 4 + 1] = src[i * 3 + 1];
-          out[i * 4 + 2] = src[i * 3 + 2];
-          out[i * 4 + 3] = 0xff;
-        }
-        return out;
-      case KittyImageFormat.png:
-      case KittyImageFormat.grayAlpha:
-      case KittyImageFormat.gray:
-        return null;
+    final pixelCount = image.width * image.height;
+    final channels = switch (image.format) {
+      KittyImageFormat.rgba => 4,
+      KittyImageFormat.rgb => 3,
+      KittyImageFormat.png ||
+      KittyImageFormat.grayAlpha ||
+      KittyImageFormat.gray => 0,
+    };
+    if (channels == 0) return null;
+
+    final src = Uint8List(pixelCount * channels);
+    final copied = image.copyPixelDataInto(src);
+    if (copied < src.length) return null;
+    if (channels == 4) return src;
+
+    final out = Uint8List(pixelCount * 4);
+    for (var i = 0; i < pixelCount; i++) {
+      out[i * 4 + 0] = src[i * 3 + 0];
+      out[i * 4 + 1] = src[i * 3 + 1];
+      out[i * 4 + 2] = src[i * 3 + 2];
+      out[i * 4 + 3] = 0xff;
     }
+    return out;
   }
 }
 

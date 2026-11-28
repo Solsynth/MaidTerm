@@ -99,7 +99,7 @@ final class SelectionGestureDriver {
   void _setWordBoundaryCodepoints(SelectionGestureEvent event) {
     final codepoints = _wordBoundaryCodepoints;
     if (codepoints == null) {
-      event.clear(.wordBoundaryCodepoints);
+      event.setWordBoundaryCodepoints(null);
       return;
     }
     event.setWordBoundaryCodepoints(codepoints);

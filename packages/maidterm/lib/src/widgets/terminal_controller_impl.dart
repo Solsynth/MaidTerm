@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libghostty/libghostty.dart' as vt;
-import 'package:libghostty/libghostty.dart' hide KeyEvent;
+import 'package:libghostty/libghostty.dart'
+    hide KeyEvent, TerminalProgress, TerminalProgressState;
 import 'package:meta/meta.dart';
 
 import 'package:maidterm/src/foundation.dart';
@@ -75,12 +76,9 @@ class TerminalControllerImpl extends TerminalController
       _keyEvent = vt.KeyEvent(),
       _mouseEvent = MouseEvent(),
       _textInput = TerminalInputClient(),
-      terminal = Terminal(
-        cols: config.cols,
-        rows: config.rows,
-        maxScrollback: config.scrollbackLimit,
-      ),
+      terminal = Terminal(cols: config.cols, rows: config.rows),
       super.base() {
+    terminal.scrollbackMaxBytes = config.scrollbackLimit;
     _selectionGesture = SelectionGestureDriver(terminal);
     installDefaultKittyPngDecoder();
     _vtGraphics.onNotification = (title, body) {
@@ -105,7 +103,11 @@ class TerminalControllerImpl extends TerminalController
   @override
   Position get cursorPosition {
     _renderState.update(terminal);
-    return _renderState.cursor.position;
+    final cursor = _renderState.cursor;
+    return Position(
+      row: cursor.viewportHasValue ? cursor.viewportY : 0,
+      col: cursor.viewportHasValue ? cursor.viewportX : 0,
+    );
   }
 
   @override
@@ -368,6 +370,7 @@ class TerminalControllerImpl extends TerminalController
     if (result.isEmpty) return;
     _emitOutput(utf8.encode(result));
   }
+
   @override
   void handleResize({
     required int cols,
@@ -707,7 +710,9 @@ class TerminalControllerImpl extends TerminalController
     terminal.kittyImageStorageLimit = _config.kittyImageStorageLimit;
     terminal.setApcBufferLimit(_config.apcBufferLimit);
     terminal.setGlyphProtocol(enabled: _config.glyphProtocol);
-    terminal.defaultCursorShape = _config.cursorStyle;
+    terminal.defaultCursorShape = TerminalCursorShape.values.byName(
+      _config.cursorStyle.name,
+    );
     terminal.defaultCursorBlink = _config.cursorBlink;
     _cursorBlinking = _effectiveCursorBlinking();
   }

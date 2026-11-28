@@ -283,10 +283,13 @@ class TerminalRenderBox extends RenderBox {
     }
 
     final cursor = _paintState.cursor;
-    final row = cursor.position.row.clamp(0, rows - 1);
-    final rawCol = cursor.wideTail && cursor.position.col > 0
-        ? cursor.position.col - 1
-        : cursor.position.col;
+    final row = (cursor.viewportHasValue ? cursor.viewportY : 0).clamp(
+      0,
+      rows - 1,
+    );
+    final rawCol = cursor.wideTail && cursor.viewportX > 0
+        ? cursor.viewportX - 1
+        : (cursor.viewportHasValue ? cursor.viewportX : 0);
     final col = rawCol.clamp(0, cols - 1);
     return metrics.cellRect(Position(row: row, col: col), .zero);
   }
@@ -700,8 +703,8 @@ class TerminalRenderBox extends RenderBox {
   void _syncCursorMotion() {
     final cursor = _paintState.cursor;
     final target = Offset(
-      cursor.position.col.toDouble(),
-      cursor.position.row.toDouble(),
+      cursor.viewportHasValue ? cursor.viewportX.toDouble() : 0,
+      cursor.viewportHasValue ? cursor.viewportY.toDouble() : 0,
     );
     final duration = _paintState.theme.cursorMotionDuration;
     final previousTarget = _cursorMotionTarget;
