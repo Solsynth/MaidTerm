@@ -3,6 +3,8 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  file_saver
+  gal
   screen_retriever_windows
   url_launcher_windows
   window_manager
