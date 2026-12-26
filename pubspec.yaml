@@ -19,7 +19,7 @@ dependencies:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/island_ui_foundation
-      ref: 8d103a967f04bd9761ad61d8183ace6c4bc42d6e
+      ref: 3ab66db2df57151a75c790f7d39f16b291565584
   material_ui: ^1.14.0
   flutter_localizations:
     sdk: flutter
@@ -30,7 +30,7 @@ dependencies:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/solsynth_express
-      ref: 8d103a967f04bd9761ad61d8183ace6c4bc42d6e
+      ref: 3ab66db2df57151a75c790f7d39f16b291565584
   hooks_riverpod: ^3.5.0
   shared_preferences: ^2.5.6
   uuid: ^4.7.0
